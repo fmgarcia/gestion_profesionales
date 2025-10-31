@@ -1,0 +1,251 @@
+// Prisma schema file
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Roles y Usuarios
+// ============================================
+
+model Role {
+  id          Int     @id @default(autoincrement()) @db.TinyInt @map("id")
+  code        String  @unique @db.VarChar(30) @map("code")
+  name        String  @db.VarChar(60) @map("name")
+  description String? @db.VarChar(255) @map("description")
+  
+  users User[]
+  
+  @@map("roles")
+}
+
+model User {
+  id            BigInt    @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  roleId        Int       @default(2) @db.TinyInt @map("role_id")
+  username      String    @unique @db.VarChar(100) @map("username")
+  email         String    @unique @db.VarChar(150) @map("email")
+  passwordHash  String    @db.VarChar(255) @map("password_hash")
+  fullName      String?   @db.VarChar(150) @map("full_name")
+  phone         String?   @db.VarChar(30) @map("phone")
+  isActive      Boolean   @default(true) @db.TinyInt @map("is_active")
+  createdAt     DateTime  @default(now()) @db.DateTime @map("created_at")
+  updatedAt     DateTime  @default(now()) @updatedAt @db.DateTime @map("updated_at")
+  deletedAt     DateTime? @db.DateTime @map("deleted_at")
+  
+  role             Role               @relation(fields: [roleId], references: [id])
+  jobs             Job[]              @relation("JobCreator")
+  jobComments      JobComment[]
+  professionalReviews ProfessionalReview[]
+  assignedJobs     JobProfessional[]  @relation("AssignedBy")
+  auditLogs        AuditLog[]
+  
+  @@index([fullName], map: "idx_users_fullname")
+  @@map("users")
+}
+
+// ============================================
+// Profesiones
+// ============================================
+
+model Profession {
+  id          Int      @id @default(autoincrement()) @db.SmallInt @map("id")
+  code        String   @unique @db.VarChar(50) @map("code")
+  name        String   @unique @db.VarChar(100) @map("name")
+  description String?  @db.VarChar(255) @map("description")
+  active      Boolean  @default(true) @db.TinyInt @map("active")
+  
+  professionals ProfessionalProfession[]
+  
+  @@map("professions")
+}
+
+// ============================================
+// Profesionales
+// ============================================
+
+model Professional {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  userId      BigInt?   @db.UnsignedBigInt @map("user_id")
+  displayName String    @db.VarChar(150) @map("display_name")
+  company     String?   @db.VarChar(150) @map("company")
+  description String?   @db.Text @map("description")
+  phone       String?   @db.VarChar(30) @map("phone")
+  email       String?   @unique @db.VarChar(150) @map("email")
+  address     String?   @db.VarChar(255) @map("address")
+  city        String?   @db.VarChar(100) @map("city")
+  province    String?   @db.VarChar(100) @map("province")
+  postalCode  String?   @db.VarChar(20) @map("postal_code")
+  lat         Decimal?  @db.Decimal(10, 7) @map("lat")
+  lng         Decimal?  @db.Decimal(10, 7) @map("lng")
+  hourlyRate  Decimal?  @db.Decimal(10, 2) @map("hourly_rate")
+  rating      Decimal?  @db.Decimal(3, 2) @map("rating")
+  active      Boolean   @default(true) @db.TinyInt @map("active")
+  createdAt   DateTime  @default(now()) @db.DateTime @map("created_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @db.DateTime @map("updated_at")
+  deletedAt   DateTime? @db.DateTime @map("deleted_at")
+  
+  professions  ProfessionalProfession[]
+  documents    ProfessionalDocument[]
+  reviews      ProfessionalReview[]
+  jobs         JobProfessional[]
+  
+  @@index([displayName], map: "idx_professionals_name")
+  @@index([city], map: "idx_professionals_city")
+  @@map("professionals")
+}
+
+model ProfessionalProfession {
+  professionalId   BigInt  @db.UnsignedBigInt @map("professional_id")
+  professionId     Int     @db.SmallInt @map("profession_id")
+  experienceYears  Int?    @default(0) @db.TinyInt @map("experience_years")
+  certificates     String? @db.Text @map("certificates")
+  
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  profession   Profession   @relation(fields: [professionId], references: [id])
+  
+  @@id([professionalId, professionId])
+  @@index([professionId], map: "fk_pp_profession")
+  @@map("professional_professions")
+}
+
+model ProfessionalDocument {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  professionalId BigInt   @db.UnsignedBigInt @map("professional_id")
+  docType        String?  @db.VarChar(80) @map("doc_type")
+  filePath       String   @db.VarChar(500) @map("file_path")
+  fileName       String?  @db.VarChar(255) @map("file_name")
+  uploadedAt     DateTime @default(now()) @db.DateTime @map("uploaded_at")
+  
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  
+  @@index([professionalId], map: "fk_pd_professional")
+  @@map("professional_documents")
+}
+
+model ProfessionalReview {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  professionalId BigInt   @db.UnsignedBigInt @map("professional_id")
+  jobId          BigInt?  @db.UnsignedBigInt @map("job_id")
+  userId         BigInt   @db.UnsignedBigInt @map("user_id")
+  rating         Int      @db.TinyInt @map("rating")
+  comment        String?  @db.Text @map("comment")
+  createdAt      DateTime @default(now()) @db.DateTime @map("created_at")
+  
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  job          Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  user         User         @relation(fields: [userId], references: [id])
+  
+  @@index([professionalId], map: "fk_pr_professional")
+  @@index([jobId], map: "fk_pr_job")
+  @@index([userId], map: "fk_pr_user")
+  @@map("professional_reviews")
+}
+
+// ============================================
+// Trabajos / Jobs
+// ============================================
+
+model Job {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  createdByUserId BigInt    @db.UnsignedBigInt @map("created_by_user_id")
+  title           String    @db.VarChar(255) @map("title")
+  description     String?   @db.Text @map("description")
+  budgetMin       Decimal?  @db.Decimal(12, 2) @map("budget_min")
+  budgetMax       Decimal?  @db.Decimal(12, 2) @map("budget_max")
+  location        String?   @db.VarChar(255) @map("location")
+  city            String?   @db.VarChar(100) @map("city")
+  province        String?   @db.VarChar(100) @map("province")
+  postalCode      String?   @db.VarChar(20) @map("postal_code")
+  startDate       DateTime? @db.Date @map("start_date")
+  endDate         DateTime? @db.Date @map("end_date")
+  status          JobStatus @default(draft) @map("status")
+  createdAt       DateTime  @default(now()) @db.DateTime @map("created_at")
+  updatedAt       DateTime  @default(now()) @updatedAt @db.DateTime @map("updated_at")
+  deletedAt       DateTime? @db.DateTime @map("deleted_at")
+  
+  createdBy    User                 @relation("JobCreator", fields: [createdByUserId], references: [id])
+  professionals JobProfessional[]
+  comments     JobComment[]
+  reviews      ProfessionalReview[]
+  
+  @@index([title], map: "idx_jobs_title")
+  @@index([status], map: "idx_jobs_status")
+  @@index([createdByUserId], map: "fk_jobs_creator")
+  @@map("jobs")
+}
+
+enum JobStatus {
+  draft
+  open
+  assigned
+  in_progress
+  completed
+  cancelled
+}
+
+model JobProfessional {
+  jobId            BigInt                 @db.UnsignedBigInt @map("job_id")
+  professionalId   BigInt                 @db.UnsignedBigInt @map("professional_id")
+  assignedByUserId BigInt?                @db.UnsignedBigInt @map("assigned_by_user_id")
+  assignedAt       DateTime               @default(now()) @db.DateTime @map("assigned_at")
+  roleDescription  String?                @db.VarChar(255) @map("role_description")
+  agreedRate       Decimal?               @db.Decimal(10, 2) @map("agreed_rate")
+  status           JobProfessionalStatus  @default(proposed) @map("status")
+  
+  job          Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  professional Professional @relation(fields: [professionalId], references: [id])
+  assignedBy   User?        @relation("AssignedBy", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+  
+  @@id([jobId, professionalId])
+  @@index([professionalId], map: "fk_jp_professional")
+  @@index([assignedByUserId], map: "fk_jp_assigned_by")
+  @@map("job_professionals")
+}
+
+enum JobProfessionalStatus {
+  proposed
+  accepted
+  rejected
+  in_progress
+  finished
+}
+
+model JobComment {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  jobId     BigInt   @db.UnsignedBigInt @map("job_id")
+  userId    BigInt   @db.UnsignedBigInt @map("user_id")
+  comment   String   @db.Text @map("comment")
+  createdAt DateTime @default(now()) @db.DateTime @map("created_at")
+  
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+  
+  @@index([jobId], map: "fk_jc_job")
+  @@index([userId], map: "fk_jc_user")
+  @@map("job_comments")
+}
+
+// ============================================
+// Auditoría
+// ============================================
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  actorUserId BigInt?  @db.UnsignedBigInt @map("actor_user_id")
+  action      String   @db.VarChar(100) @map("action")
+  entity      String?  @db.VarChar(100) @map("entity")
+  entityId    String?  @db.VarChar(100) @map("entity_id")
+  details     Json?    @map("details")
+  createdAt   DateTime @default(now()) @db.DateTime @map("created_at")
+  
+  user User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  
+  @@index([actorUserId], map: "fk_audit_user")
+  @@map("audit_logs")
+}
